@@ -22,7 +22,7 @@ class ProfileRepository(context: Context) {
         val arr = runCatching { JSONArray(indexFile.readText()) }.getOrElse { JSONArray() }
         val out = mutableListOf<ClickProfile>()
         for (i in 0 until arr.length()) {
-            val name = arr.getString(i)
+            val name = sanitizeName(arr.getString(i))
             val f = File(dir, "$name.json")
             if (f.exists()) runCatching {
                 out.add(ClickProfile.fromJson(JSONObject(f.readText())))
@@ -34,14 +34,15 @@ class ProfileRepository(context: Context) {
     /** 按名称加载；不存在返回 null。 */
     fun load(name: String): ClickProfile? =
         runCatching {
-            val f = File(dir, "$name.json")
+            val f = File(dir, "${sanitizeName(name)}.json")
             if (!f.exists()) null else ClickProfile.fromJson(JSONObject(f.readText()))
         }.onFailure { L.w("TapRepo", "load [$name] failed: ${it.message}") }.getOrNull()
 
     /** 保存（覆盖同名），并记为活动配置。 */
     fun save(profile: ClickProfile) {
-        File(dir, "${profile.name}.json").writeText(profile.toJson().toString())
-        activeFile.writeText(JSONObject().put("activeName", profile.name).toString())
+        val safeName = sanitizeName(profile.name)
+        File(dir, "$safeName.json").writeText(profile.toJson().toString())
+        activeFile.writeText(JSONObject().put("activeName", safeName).toString())
         refreshIndex()
     }
 
@@ -51,7 +52,7 @@ class ProfileRepository(context: Context) {
      * @return 落盘后的配置（名称已改为 newName）
      */
     fun saveAs(profile: ClickProfile, newName: String): ClickProfile {
-        val safeName = newName.ifBlank { "未命名配置" }
+        val safeName = sanitizeName(newName)
         val copy = profile.copy(
             name = safeName,
             points = profile.points.map { it.copy() }.toMutableList()
@@ -63,13 +64,22 @@ class ProfileRepository(context: Context) {
     }
 
     fun delete(name: String) {
-        File(dir, "$name.json").delete()
+        File(dir, "${sanitizeName(name)}.json").delete()
         refreshIndex()
         val active = runCatching { JSONObject(activeFile.readText()).optString("activeName") }.getOrNull()
-        if (active == name && activeFile.exists()) activeFile.delete()
+        if (active == sanitizeName(name) && activeFile.exists()) activeFile.delete()
     }
 
-    fun exists(name: String): Boolean = File(dir, "$name.json").exists()
+    fun exists(name: String): Boolean = File(dir, "${sanitizeName(name)}.json").exists()
+
+    /** 净化配置名作为落盘文件名：剥离路径分隔符 / 目录穿越 / 非法字符，避免越界写入。 */
+    private fun sanitizeName(raw: String?): String {
+        val cleaned = (raw ?: "")
+            .trim()
+            .replace(Regex("[\\\\/:*?\"<>|\u0000-\u001f]"), "_")
+            .replace("..", "_")
+        return cleaned.ifBlank { "未命名配置" }.take(80)
+    }
 
     /** 读取上次保存的活动配置；无则返回 null。 */
     fun loadActiveProfile(): ClickProfile? {

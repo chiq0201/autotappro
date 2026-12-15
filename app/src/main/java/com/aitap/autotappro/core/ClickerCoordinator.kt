@@ -304,10 +304,23 @@ object ClickerCoordinator {
         if (Looper.myLooper() == main) block() else mainHandler.post(block)
     }
 
-    /** 需要同步拿到结果时使用；调用方应已在主线程或可接受短暂同步。无主线程 Looper 环境（如单测）直接同步执行。 */
+    /**
+     * 需要同步拿到结果时使用：已在主线程直接执行；非主线程投递主线程后用闭锁等待其执行完毕，
+     * 避免把异步 post 误当同步而导致保存/载入/录制回执读取到尚未写入的状态。
+     * 无主线程 Looper 环境（如纯 JVM 单测）直接同步执行。
+     */
     private fun postToMainSync(block: () -> Unit) {
         val main = runCatching { Looper.getMainLooper() }.getOrNull()
         if (main == null) { block(); return }
-        if (Looper.myLooper() == main) block() else mainHandler.post(block)
+        if (Looper.myLooper() == main) { block(); return }
+        val latch = java.util.concurrent.CountDownLatch(1)
+        mainHandler.post {
+            try {
+                block()
+            } finally {
+                latch.countDown()
+            }
+        }
+        runCatching { latch.await() }
     }
 }

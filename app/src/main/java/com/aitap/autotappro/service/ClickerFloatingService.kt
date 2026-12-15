@@ -44,6 +44,7 @@ import android.os.SystemClock
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
@@ -113,6 +114,8 @@ class ClickerFloatingService : Service() {
     private val scope = CoroutineScope(Dispatchers.Main.immediate)
     private var profileJob: Job? = null
     private var stateJob: Job? = null
+    private var channelJob: Job? = null
+    private var recordingJob: Job? = null
 
     private var screenW = 0
     private var screenH = 0
@@ -366,7 +369,7 @@ class ClickerFloatingService : Service() {
         }
         // 就绪态按当前模式实时解析（不依赖运行成功后才回填的 activeChannel）：
         // 否则 Root 直连且无障碍未绑定的场景下，播放钮会被永久置灰、无法首次启动。
-        scope.launch {
+        channelJob = scope.launch {
             combine(
                 ClickerCoordinator.profile.map { it.channelMode }.distinctUntilChanged(),
                 ClickerCoordinator.activeChannel
@@ -376,7 +379,7 @@ class ClickerFloatingService : Service() {
                     panel?.setChannelReady(res.kind != ChannelKind.NONE, channelLabel(mode, res.kind))
                 }
         }
-        scope.launch {
+        recordingJob = scope.launch {
             ClickerCoordinator.recording.collectLatest { rec ->
                 panel?.setRecordingState(rec.isRecording)
                 setRecordTouchable(rec.isRecording)
@@ -1069,6 +1072,8 @@ class ClickerFloatingService : Service() {
     override fun onDestroy() {
         instance = null
         profileJob?.cancel(); stateJob?.cancel()
+        channelJob?.cancel(); recordingJob?.cancel()
+        scope.cancel()
         bubbles.values.flatten().forEach { removeManaged(it) }
         bubbles.clear()
         swipeLine?.let { removeManaged(it) }

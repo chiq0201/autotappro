@@ -258,7 +258,9 @@ object ClickRunner {
             val first = channel.tap(x, y, point.touchDurationMs.coerceAtLeast(30L))
             if (first != GestureOutcome.Completed) return first
             delay(120L)
-            channel.tap(x, y, point.touchDurationMs.coerceAtLeast(30L))
+            val second = channel.tap(x, y, point.touchDurationMs.coerceAtLeast(30L))
+            if (second != GestureOutcome.Completed) return second
+            GestureOutcome.Completed
         }
         PointActionType.SWIPE -> {
             val (sx, sy) = applyOffset(cx1, cy1, offsetPx)

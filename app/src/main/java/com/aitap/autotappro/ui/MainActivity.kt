@@ -25,6 +25,7 @@ import com.aitap.autotappro.service.ClickerFloatingService
 import com.aitap.autotappro.service.TapAccessibilityService
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -111,6 +112,11 @@ class MainActivity : AppCompatActivity() {
         refreshRunState(ClickerCoordinator.runState.value)
         refreshProfileList()
         refreshChannelStatus()
+    }
+
+    override fun onDestroy() {
+        uiScope.cancel()
+        super.onDestroy()
     }
 
     // ---- 权限状态与跳转 ----
