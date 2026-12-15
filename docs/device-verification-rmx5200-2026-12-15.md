@@ -52,16 +52,20 @@
 
 > 结论：Root 通道手势派发保持 **NOT TESTED**。后续需换到一台应用进程可访问 `su` 的已 Root 设备再测。
 
-### 4.2 无障碍通道 —— BLOCKED · 需系统手动授权
+### 4.2 无障碍通道 —— 已手动授权绑定；普通点击 PASS，其余手势 NOT TESTED
 
-现象：当前无障碍服务未绑定。
+授权后只读确认（未启动回放前）：
 
-排查结论：
+- 系统授权列表含本组件 `com.aitap.autotappro/com.aitap.autotappro.service.TapAccessibilityService`，总开关 `accessibility_enabled=1`；
+- `dumpsys accessibility` 的 `Bound services` 含 `AutoTapPro`，`ConnectionRecord` 绑定到应用进程；服务持续回传 `TYPE_WINDOW_STATE_CHANGED / TYPE_WINDOW_CONTENT_CHANGED` 事件，说明 `instance` 非空；
+- 服务配置 `canPerformGestures=true`、`canRetrieveWindowContent=true`，`dumpsys` 能力位含手势能力。
 
-- 通过 adb 写入 `enabled_accessibility_services` 与 `accessibility_enabled=1` 后，`dumpsys accessibility` 的 `Bound services:{}` 仍为空，ColorOS 未真正绑定本服务；该机型的无障碍授权需在系统设置无障碍页面手动确认。
-- 在服务真正绑定之前，**未启动真实回放**，也未把「服务未连接」误判为通道可用。
+回放实测（普通点击）：
 
-> 结论：无障碍通道手势派发保持 **NOT TESTED**，待手动授权绑定后再补测。
+- Runner 日志 `START runMode=LOOP_UNTIL_STOP cycleCount=1 loopInterval=200ms channel=ACCESSIBILITY`，**正确识别无障碍通道**；
+- `dispatchGesture tap` 返回 `started=true`，回调 `onCompleted (x,y)` 多次成功；派发坐标 `(540,1058)`、`(756,1646)` 与配置一致；点间隔等待约 200–245ms（基准 200ms + 随机偏移）。
+
+> 长按、滑动、录制停止、风控急停、音量键急停、横竖屏换算见第 6 节；本轮未构造对应点位或未触发对应场景，保持 NOT TESTED，未将点击链路通过等同于全部手势通过。
 
 ## 5. NONE 通道下未派发操作的证据
 
@@ -74,19 +78,20 @@
 
 ## 6. NOT TESTED 项及原因
 
-| 编号 | 未测项 | 原因 |
-|---|---|---|
-| 1 | Root 通道普通点击 / 长按 / 滑动真机派发 | KernelSU 对应用进程隐藏 `su`，应用无法启动 Root 进程（见 4.1） |
-| 2 | Root 备用命令链路（`su -c` 不兼容 → `su 0`） | 主形式在应用侧即无法启动，未进入备用分支 |
-| 3 | 无障碍通道点击 / 长按 / 滑动 / 间隔节奏 | 服务未绑定，需系统设置手动授权后再测（见 4.2） |
-| 4 | 录制态面板停止钮点验 | 依赖悬浮服务与触摸层进入录制态，当前通道未派发 |
-| 5 | 风控弹窗自动停止真机复验 | 依赖某条通道进入真实运行态 |
-| 6 | 音量下键急停真机拦截 | 依赖通道运行态；本轮未触发 |
-| 7 | 横竖屏坐标换算真机复验 | 依赖通道派发落点后比对 |
-| 8 | 云备份 / 设备间迁移（D2D）真机实测 | 未触发系统备份与设备间迁移流程 |
-| 9 | 历史遗留待办（本轮未处理） | 音量键急停拦截、录制面板误触、风控弹窗穿透兜底、三方风控对照、新机落点 y 轴缩放偏移 |
+| 编号 | 项 | 状态 | 原因 / 证据 |
+|---|---|---|---|
+| 1 | Root 通道普通点击 / 长按 / 滑动真机派发 | NOT TESTED | KernelSU 对应用进程隐藏 `su`，应用无法启动 Root 进程（见 4.1） |
+| 2 | Root 备用命令链路（`su -c` 不兼容 → `su 0`） | NOT TESTED | 主形式在应用侧即无法启动，未进入备用分支 |
+| 3 | 无障碍通道普通点击 | **PASS** | 服务绑定后 `channel=ACCESSIBILITY`，`dispatchGesture tap started=true` 且 `onCompleted` 多次成功（见 4.2） |
+| 4 | 无障碍通道长按 / 滑动 / 间隔节奏 | NOT TESTED | 调试广播仅支持构造 CLICK 点位，本轮未构造 LONG_PRESS / SWIPE 点位进行真机派发；其 `dispatchSwipe` 与点击同框架，未单独验证 |
+| 5 | 录制态面板停止钮点验 | NOT TESTED | 依赖悬浮服务与触摸层进入录制态，本轮未进入录制 |
+| 6 | 风控弹窗自动停止真机复验 | NOT TESTED | 未构造真实风控确认框，未触发弹窗监听分支 |
+| 7 | 音量下键急停真机拦截 | NOT TESTED | `adb input keyevent` 注入的按键未触达无障碍 `onKeyEvent`（日志无该回调）；该拦截需物理按键在运行态验证，不能以注入方式结果判定通过或失败 |
+| 8 | 横竖屏坐标换算真机复验 | NOT TESTED | 本轮未切换横屏比对落点解析坐标 |
+| 9 | 云备份 / 设备间迁移（D2D）真机实测 | NOT TESTED | 未触发系统备份与设备间迁移流程 |
+| 10 | 历史遗留待办（本轮未处理） | NOT TESTED | 录制面板误触、风控弹窗穿透兜底、三方风控对照、新机落点 y 轴缩放偏移 |
 
 ## 7. 待后续补测的前置条件
 
-- **无障碍通道**：在 RMX5200 系统设置 → 无障碍中手动开启 AutoTapPro 服务，确认 `dumpsys accessibility` 中服务已绑定、Runner 解析到 Accessibility 通道后，再安排普通点击、长按、滑动、录制停止、风控急停、音量键急停、横竖屏坐标测试。
+- **无障碍通道剩余手势**：服务已在本机绑定，普通点击已通过；后续在录制态或点位参数面板构造 LONG_PRESS / SWIPE 点位后，补长按、滑动派发与落点比对；音量键急停需用物理按键在运行态验证；风控停止、录制停止钮、横竖屏换算随对应场景补测。
 - **Root 通道**：更换一台应用进程能够访问 `su` 的已 Root 设备后复测。
