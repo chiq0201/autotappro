@@ -8,6 +8,7 @@ import kotlin.math.roundToInt
 import com.aitap.autotappro.BuildConfig
 import com.aitap.autotappro.core.ClickerCoordinator
 import com.aitap.autotappro.core.ClickRunner
+import com.aitap.autotappro.core.DebugToken
 import com.aitap.autotappro.model.PointActionType
 
 /**
@@ -31,12 +32,21 @@ class DebugControlReceiver : BroadcastReceiver() {
         const val ACTION_DEBUG_HOLD = "com.aitap.autotappro.DEBUG_HOLD"
         const val ACTION_DEBUG_ADD_AT = "com.aitap.autotappro.DEBUG_ADD_AT"
         const val ACTION_DEBUG_MOVE_PANEL = "com.aitap.autotappro.DEBUG_MOVE_PANEL"
+        /** 调试口令 extra 名；取值须与私有目录随机凭据一致，第三方无法猜测。 */
+        const val EXTRA_AUTH = "com.aitap.autotappro.extra.AUTH_TOKEN"
         private const val TAG = "TapFloat"
     }
 
     override fun onReceive(context: Context, intent: Intent?) {
+        // 双保险：release 构建即使误入此接收器也直接忽略。
         if (!BuildConfig.DEBUG) {
             Log.w(TAG, "DEBUG receiver guarded: BuildConfig.DEBUG=false")
+            return
+        }
+        // 授权校验：缺少口令、口令错误或参数异常一律拒绝，不执行任何控制动作；口令不回显。
+        val provided = intent?.getStringExtra(EXTRA_AUTH)
+        if (!DebugToken.matches(context, provided)) {
+            Log.w(TAG, "DEBUG receiver 授权校验失败，拒绝执行（凭据不回显）")
             return
         }
         when (intent?.action) {

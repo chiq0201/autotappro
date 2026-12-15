@@ -20,9 +20,9 @@
 | 你的设备 | 推荐下载 | 说明 |
 |---|---|---|
 | 📱 Android 9+（推荐） | [AutoTapPro-Android-v1.0.3-release.apk](https://github.com/xiaoyao12740/autotappro/releases/download/v1.0.3/AutoTapPro-Android-v1.0.3-release.apk) | 正式签名包，日常使用 |
-| 🧪 调试排障 | [AutoTapPro-Android-v1.0.3-debug.apk](https://github.com/xiaoyao12740/autotappro/releases/download/v1.0.3/AutoTapPro-Android-v1.0.3-debug.apk) | 含调试广播入口与诊断日志，仅供排障 |
 
 - 全部资产、版本说明与 SHA-256 校验值见 [v1.0.3 Release](https://github.com/xiaoyao12740/autotappro/releases/tag/v1.0.3)。
+- **调试包（debug）不随 Release 公开分发**：仅用于本地开发与排障，不提供公开下载附件。
 - 安装前在系统设置允许“未知来源 / 安装未知应用”；首次使用依次授予悬浮窗、无障碍、电池优化白名单。
 
 ---
@@ -68,6 +68,7 @@
 - compileSdk / targetSdk 34，minSdk 28（Android 9+）。
 - 依赖：AndroidX AppCompat、Material、ConstraintLayout、RecyclerView、Kotlinx Coroutines（均 Apache-2.0）。
 - 不声明 `INTERNET` 权限；序列以 JSON 存于 App 私有目录，不上传任何数据。
+- 已关闭系统备份（`allowBackup=false`，并配置禁止云备份与设备间数据迁移）：卸载应用、清除数据或更换设备时，**不保证能恢复原有配置**；配置仅保存在本机私有目录。
 
 ## 📂 仓库结构
 
@@ -118,4 +119,4 @@ gradle assembleRelease
 
 ## ⚖️ 协议
 
-非商业开源，详见 [`LICENSE`](./LICENSE)。**禁止商用**；本软件按现状提供，作者不承担操作损失责任。
+本项目以**非商业源码公开**方式发布（见 [`LICENSE`](./LICENSE)），不属于 OSI 认证的自由开源许可：仅限个人学习与非商业用途，**禁止商用**；不得移除或篡改版权声明。本软件按现状提供，作者不承担操作损失责任。

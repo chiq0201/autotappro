@@ -18,9 +18,9 @@
 | Your device | Download | Notes |
 |---|---|---|
 | 📱 Android 9+ (recommended) | [AutoTapPro-Android-v1.0.3-release.apk](https://github.com/xiaoyao12740/autotappro/releases/download/v1.0.3/AutoTapPro-Android-v1.0.3-release.apk) | Release-signed build for daily use |
-| 🧪 Debug troubleshooting | [AutoTapPro-Android-v1.0.3-debug.apk](https://github.com/xiaoyao12740/autotappro/releases/download/v1.0.3/AutoTapPro-Android-v1.0.3-debug.apk) | Includes debug broadcast entries and diagnostic logs, for troubleshooting only |
 
 - All assets, release notes and SHA-256 checksums are in the [v1.0.3 release](https://github.com/xiaoyao12740/autotappro/releases/tag/v1.0.3).
+- **Debug APKs are not publicly distributed**: they are for local development/troubleshooting only and are not published as release assets.
 - Allow "install unknown apps" in system settings before installing; grant overlay, accessibility and battery whitelist on first launch.
 
 ---
@@ -62,6 +62,7 @@
 - compileSdk / targetSdk 34, minSdk 28 (Android 9+).
 - Dependencies: AndroidX AppCompat, Material, ConstraintLayout, RecyclerView, Kotlinx Coroutines (Apache-2.0).
 - No `INTERNET` permission; sequences stay in the private app directory.
+- System backup is disabled (`allowBackup=false`, with rules disabling cloud backup and device-to-device transfer): profiles are **not guaranteed to recover** after uninstall, data wipe or device change; they live only in the local private directory.
 
 ## 🛠️ Build from source (developers)
 
@@ -87,4 +88,4 @@ gradle assembleRelease # release APK: provide keystore/credentials via gradle.pr
 
 ## ⚖️ License
 
-Non-commercial open source, see [`LICENSE`](./LICENSE). Commercial use is prohibited. Provided AS IS with no warranty.
+This project is released as **non-commercial source code disclosure** (see [`LICENSE`](./LICENSE)) and is not an OSI-approved free/open-source license: personal study and non-commercial use only; **commercial use is prohibited**; copyright notices must not be removed or altered. Provided AS IS with no warranty.

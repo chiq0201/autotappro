@@ -143,26 +143,31 @@ class TapAccessibilityService : AccessibilityService() {
         val ev = event ?: return
         val pkg = ev.packageName?.toString() ?: return
         if (pkg == packageName) return
+
+        // Runner 不活跃：不做风控识别，也不遍历节点树，直接忽略其它应用事件。
+        if (!ClickRunner.hasActiveRunner()) {
+            if (BuildConfig.DEBUG) {
+                L.i(TAG, "A11yEvt(空闲) type=${ev.eventType} pkg=$pkg")
+            }
+            return
+        }
+
+        // 只处理窗口状态 / 内容变化事件（风控确认框弹出）；其余事件类型不介入。
+        val type = ev.eventType
+        if (type != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED &&
+            type != AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED
+        ) return
+
         val text = collectRiskText(ev)
 
         // 系统风控确认框（ColorOS/realme/OPlus 实测由 com.oplus.gesture 承载的标准 AlertDialog）。
         // 跨厂商包名/类名/资源 id 会变，只按通用文案关键字判定；且仅在本应用回放活跃时介入，只停自己的回放，
         // 避免模态框盖住停止钮后连点停不下来、误触系统界面。
-        if (isSystemRiskDialog(text) && ClickRunner.hasActiveRunner()) {
+        if (isSystemRiskDialog(text)) {
             ClickRunner.stop()
             ClickerCoordinator.setRunState(RunState.Idle)
             L.w(TAG, "检测到系统风控确认框，自动停止回放 pkg=$pkg")
-            return
         }
-
-        // DEBUG：观测上层弹窗/通知归属（包名/类名/文本），release 不进入。
-        if (!BuildConfig.DEBUG) return
-        val type = ev.eventType
-        if (type != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED &&
-            type != AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED &&
-            type != AccessibilityEvent.TYPE_NOTIFICATION_STATE_CHANGED
-        ) return
-        L.i(TAG, "A11yEvt type=$type pkg=$pkg cls=${ev.className} win=${ev.windowId} text=$text")
     }
 
     /**
@@ -179,16 +184,24 @@ class TapAccessibilityService : AccessibilityService() {
     }
 
     /**
-     * 收集弹窗文本：优先取事件自带文本；未命中风控关键字时，再从事件节点树兜底遍历标题，
-     * 兼容部分 ROM 在 CONTENT_CHANGED 事件里不下发标题文本的情况。
+     * 收集弹窗文本：优先取事件自带文本；命中风控关键字即返回。未命中时只有在事件来源
+     * 属于疑似风控对话框包名时，才从事件节点树兜底遍历标题，避免读取其它应用无关内容。
      */
     private fun collectRiskText(ev: AccessibilityEvent): String {
         val fromEvent = ev.text?.joinToString(" | ").orEmpty()
         if (isSystemRiskDialog(fromEvent)) return fromEvent
         val source = runCatching { ev.source }.getOrNull() ?: return fromEvent
+        if (!isRiskDialogPackage(ev.packageName?.toString())) return fromEvent
         val sb = StringBuilder(fromEvent)
         runCatching { collectNodeText(source, sb, 0) }
         return sb.toString()
+    }
+
+    /** 已知 ColorOS/realme/OPlus 风控确认框承载包；其余包名保守不遍历节点树。 */
+    private fun isRiskDialogPackage(pkg: String?): Boolean {
+        if (pkg.isNullOrEmpty()) return false
+        return pkg == "com.oplus.gesture" || pkg.contains("oplus", ignoreCase = true) ||
+            pkg.contains("coloros", ignoreCase = true)
     }
 
     private fun collectNodeText(node: AccessibilityNodeInfo?, sb: StringBuilder, depth: Int) {

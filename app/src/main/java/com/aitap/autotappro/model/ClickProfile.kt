@@ -72,6 +72,8 @@ data class ClickProfile(
             val arr = o.optJSONArray("points") ?: return profile
             for (i in 0 until arr.length()) {
                 // 逐条容错：单个点位 JSON 缺键 / 类型不符时跳过该点，避免拖垮整份配置载入而回退默认。
+                // 同时截断到 MAX_POINTS，防止存档被改出超长非法配置。
+                if (profile.points.size >= MAX_POINTS) break
                 runCatching { ClickPoint.fromJson(arr.getJSONObject(i)) }
                     .onSuccess { profile.points.add(it) }
             }

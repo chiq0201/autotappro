@@ -237,8 +237,10 @@ object ClickRunner {
     }
 
     private suspend fun dispatchPoint(
-        channel: GestureChannel, point: ClickPoint, offsetPx: Int
+        channel: GestureChannel, point: ClickPoint, globalOffsetPx: Int
     ): GestureOutcome {
+        // 偏移优先级：单点 randomOffsetPx 优先；为 0 时回退全局 clickRandomOffsetPx。
+        val offsetPx = ClickPoint.resolveOffset(point.randomOffsetPx, globalOffsetPx)
         // 派发前按当前真实宽高解析坐标；朝向不符时做横纵屏换算。
         val (cx1, cy1) = PointCoords.resolveStart(point, realW, realH)
         val (cx2, cy2) = PointCoords.resolveEnd(point, realW, realH)

@@ -40,7 +40,7 @@ enum class PointActionType {
  * @param x2,y2 滑动终点坐标；非滑动类型与起点相同
  * @param delayMs 本点位每次派发前的间隔（毫秒）；序列第一次派发不等待，其后每次（含重复）都等待
  * @param touchDurationMs 按下到抬起的时长（毫秒），点击默认 10ms
- * @param repeatCount 本点位重复次数（≥1）
+ * @param repeatCount 本点位重复次数（≥1）；新建默认 1，整条序列是否循环由运行模式控制
  * @param randomOffsetPx 坐标随机偏移半径（px），0 表示不偏移
  * @param randomDelayMs 在 delayMs 上叠加的随机延迟（ms），0 表示不叠加
  * @param targetText 文字定位目标；本轮保留字段但不实现
@@ -57,7 +57,7 @@ data class ClickPoint(
     var y2: Float = 0f,
     var delayMs: Long = 200L,
     var touchDurationMs: Long = 50L,
-    var repeatCount: Int = 9999,
+    var repeatCount: Int = 1,
     var randomOffsetPx: Int = 0,
     var randomDelayMs: Long = 50L,
     var targetText: String = "",
@@ -82,6 +82,10 @@ data class ClickPoint(
     }
 
     companion object {
+        /** 偏移优先级：单点 > 0 用单点，否则回退全局；负值按 0 处理。 */
+        fun resolveOffset(pointOffset: Int, globalOffset: Int): Int =
+            if (pointOffset > 0) pointOffset else globalOffset.coerceAtLeast(0)
+
         fun fromJson(o: JSONObject): ClickPoint = ClickPoint(
             id = o.optInt("id", 0),
             type = runCatching { PointActionType.valueOf(o.optString("type", "")) }
@@ -92,7 +96,7 @@ data class ClickPoint(
             y2 = o.optDouble("y2", 0.0).toFloat(),
             delayMs = o.optLong("delayMs", 200L),
             touchDurationMs = o.optLong("touchDurationMs", 50L),
-            repeatCount = o.optInt("repeatCount", 9999).coerceAtLeast(1),
+            repeatCount = o.optInt("repeatCount", 1).coerceAtLeast(1),
             randomOffsetPx = o.optInt("randomOffsetPx", 0),
             randomDelayMs = o.optLong("randomDelayMs", 50L),
             targetText = o.optString("targetText", ""),

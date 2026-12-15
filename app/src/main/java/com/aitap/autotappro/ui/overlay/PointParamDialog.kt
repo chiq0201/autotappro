@@ -80,7 +80,7 @@ object PointParamDialog {
         }
         val etDelay = field("延迟 (ms)", point.delayMs.toString())
         val etTouch = field("触摸时长 (ms)", point.touchDurationMs.toString())
-        val etRepeat = field("重复次数", point.repeatCount.toString())
+        val etRepeat = field("本点位重复次数（整条循环见运行模式）", point.repeatCount.toString())
         val etOffset = field("随机距离 (px)", point.randomOffsetPx.toString())
         val etRandDelay = field("随机延迟 (ms)", point.randomDelayMs.toString())
 

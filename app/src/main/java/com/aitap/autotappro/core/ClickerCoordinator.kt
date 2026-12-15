@@ -155,6 +155,8 @@ object ClickerCoordinator {
         var created: ClickPoint? = null
         postToMainSync {
             val current = _profile.value
+            // 严守 MAX_POINTS 上限：已满则不追加，避免生成非法超长配置。
+            if (current.isFull) return@postToMainSync
             val nextId = (current.points.maxByOrNull { it.id }?.id ?: 0) + 1
             val point = ClickPoint(
                 id = nextId,
