@@ -95,3 +95,69 @@
 
 - **无障碍通道剩余手势**：服务已在本机绑定，普通点击已通过；后续在录制态或点位参数面板构造 LONG_PRESS / SWIPE 点位后，补长按、滑动派发与落点比对；音量键急停需用物理按键在运行态验证；风控停止、录制停止钮、横竖屏换算随对应场景补测。
 - **Root 通道**：更换一台应用进程能够访问 `su` 的已 Root 设备后复测。
+
+## 8. v1.0.4 release 真机复测（2026-12-15 续）
+
+环境：在 RMX5200（Android 16）上覆盖安装 v1.0.4（versionCode 6）**release** 包；release 不可调试（`run-as` / 私有目录 shell 均被拒）。
+
+### 8.1 已确证（PASS · 真机 / 产物核验）
+
+| 项 | 结果 | 证据 |
+|---|---|---|
+| 覆盖安装升级 | PASS | `adb install -r` 成功，由 1.0.3(versionCode 5) 升级到 1.0.4(versionCode 6)，无安装错误 |
+| 启动无崩溃 | PASS | 启动后 logcat 无 `FATAL` / `AndroidRuntime`，MainActivity 处于 resumed 前台 |
+| 正式包不可调试 | PASS | `dumpsys package` flags=0x0，无 DEBUGGABLE 标志 |
+| 无网络权限 | PASS | 打包 Manifest 的 `uses-permission` 仅 `SYSTEM_ALERT_WINDOW`、`FOREGROUND_SERVICE`、`FOREGROUND_SERVICE_SPECIAL_USE`、动态接收器权限；**无 `INTERNET`** |
+| 无调试入口残留 | PASS | release Manifest 未注册 `DebugControlReceiver`；唯一 receiver 为 `androidx.profileinstaller.ProfileInstallReceiver` |
+| Release APK 核验 | PASS | 大小 10,502,204 字节；SHA-256 `82d57fb691947bd1534be6ccb20c132fc94e0682a5bf2d79d375901b9ff0302a`；签名 v2，证书与历史 release 一致；下载入口 HTTP 200 |
+| 自动化单元测试 | PASS | 8 套件 33 例，0 失败 / 0 错误 / 0 跳过（`test-results/testDebugUnitTest/*.xml`） |
+
+### 8.2 阻塞 / 受限（不计为代码缺陷）
+
+| 编号 | 项 | 状态 | 原因 / 证据 |
+|---|---|---|---|
+| A1 | 无障碍服务正式绑定 | BLOCKED | ColorOS 在 `force-stop` 后收回无障碍授权；`adb settings put secure enabled_accessibility_services` 仅写入系统在册配置，**未触发真正的 `onServiceConnected` 绑定**，应用进程 `instance=null`，ChannelResolver 判 NONE。需在系统设置确认弹窗手动点「允许」完成绑定后复测 |
+| A2 | 无障碍通道手势回归（点击/长按/滑动/间隔/中断/边缘坐标/横竖屏换算/断开重绑） | NOT TESTED | 依赖 A1 完成正式绑定；绑定后须核对完成回调与可观察结果，不能仅凭 `started=true` 判成功 |
+| A3 | 急停真机验证（悬浮钮/风控弹窗/物理音量下键/录制态停止/通道切换停止） | NOT TESTED | 依赖 A1；物理音量下键必须真实按键，`adb input keyevent` 注入不计入真机验证 |
+| A4 | 录制与回放真机验证（开始/停止/100 步边界/回放中途停止/状态冲突） | NOT TESTED | 依赖 A1；既有 100 步边界单测保留，未退化 |
+| A5 | 升级后原有配置 / 数据保留 | 受限观察 | release 非 debuggable，shell 无权读取私有目录，无法做配置文件级比对；覆盖安装默认不清数据，旧配置是否保留需在可调试构建或授权后人工核对 |
+| A6 | Root 通道真机派发 | BLOCKED / NOT TESTED | KernelSU 未给本应用授权 su，应用进程视角不可用；与 4.1 同属环境限制，未伪造 Root 真机 PASS |
+| A7 | 云备份 / D2D 设备迁移真机恢复 | NOT TESTED | 备份配置层已关闭并经代码核验；系统备份与跨机迁移的实际恢复行为未在真机触发，配置语法不代表迁移成功 |
+
+## 9. v1.0.4 无障碍通道 / 录制真机复测（2026-12-16，RMX5200）
+
+环境：RMX5200（Android 16 / API 36，KernelSU，1080×2352，override density 480 → density 3.0）。本轮先临时安装**诊断 debug 包**（debuggable）以读取进程内静态字段与回调；诊断用临时日志仅加在 `ChannelResolver`，复测结束后已还原，与远端 main 对应 blob 哈希一致（`6eec20bf1c4549dfb145dc846b032e250f869b45`），未进入 release。复测完成后已卸载 debug、重装 v1.0.4 正式 release。
+
+### 9.1 已确证（PASS · debug 真机日志 / 界面证据）
+
+| 项 | 结果 | 证据 |
+|---|---|---|
+| 无障碍通道普通点击 | PASS | `dispatchGesture tap (540,1176) duration=50ms` → `returned started=true` → `tap onCompleted (540,1176)` 完成回调；非仅 `started=true`；循环间隔约 206–240ms，节奏生效 |
+| 无障碍通道长按 | PASS | LONG_PRESS 点位 `tap duration=400ms` → `started=true` → `onCompleted`，完成回调在约 402ms 后返回，与长按时长吻合 |
+| 无障碍通道滑动 | PASS | `dispatchGesture swipe (540,1176)->(540,1176) duration=50ms` → `started=true` → `swipe onCompleted`；起终点为默认重叠中心，未拖拽改端 |
+| 通道解析判定 | PASS | `ChannelResolver` 实测 `a11y instance 非空`、`final kind=ACCESSIBILITY rootOk=false`；Runner 启动时再次解析，不依赖界面副标 |
+| 运行中面板停止（急停之一） | PASS | 运行态点启停钮后协程被取消（`StandaloneCoroutine was cancelled`），停止瞬间在途手势回调完成后，数秒内无新派发；界面状态正确回到「空闲」 |
+| 录制开始 / 停止 / 存点 | PASS | 进入录制态后捕获 3 次点击：`(540,1500)`、`(300,900)`、`(700,1700)`，坐标与注入一致；每次穿透回放 `CLICK -> Completed`；停止后录制捕获层恢复不可触摸，点位 3/100 |
+| 正式包换回与启动 | PASS | 卸载 debug 后重装 v1.0.4 release（versionCode 6，10,502,204 字节，SHA-256 见 8.1）；启动无 `FATAL` / `AndroidRuntime`；无 `INTERNET`、未注册 `DebugControlReceiver`、非 debuggable |
+
+### 9.2 观察到的现象 / 待办（不计为阻断性缺陷）
+
+| 编号 | 项 | 状态 | 说明 |
+|---|---|---|---|
+| B1 | 主界面通道副标并发回写竞态 | 观察项 | 多个 `refreshChannelStatus` 协程按完成先后回写，旧的 NONE 探测后完成会覆盖新的 ACCESSIBILITY 文案；Resolver 实测返回 ACCESSIBILITY，Runner 启动时重新解析，**不影响实际派发**，仅界面副标可能短暂残留旧文案 |
+| B2 | 未保存点位随面板重开清空 | 设计行为 + 提示 | 录制点位仅在内存，需点「保存」落盘；本轮观察到悬浮面板服务退出后重开点位回到 0。未保存配置不持久化属现有设计，建议在产品文案提示用户录制后及时保存 |
+| B3 | 调试接收器 debug 包内未触达 | 待定位 | debug 包 Manifest 已注册 `DebugControlReceiver`，`am broadcast` 投递后 `onReceive` 无日志、私有目录未生成 `debug_token.bin`；未作为加点位 / 驱动 Runner 的手段使用 |
+| B4 | 录制态窄条按钮重排 | 观察项 | 录制态隐藏启停 / 编辑钮后按钮纵向重排，固定坐标点击存在误触关闭钮的可能；真实手指按图标位置点按不受影响，adb 坐标操作需按当帧 rect 定位 |
+
+### 9.3 仍未在真机验证（NOT TESTED / BLOCKED，未伪造 PASS）
+
+| 编号 | 项 | 状态 | 原因 |
+|---|---|---|---|
+| C1 | 物理音量下键急停 | NOT TESTED | 必须真实物理按键在运行态拦截；`adb input keyevent` 注入不触达无障碍 `onKeyEvent`，不计入真机验证 |
+| C2 | 边缘 / 多区域落点拖拽、横竖屏坐标换算真机复测 | NOT TESTED | 本轮落点集中在屏幕中心；横屏换算由 `PointCoordsTest` 等单测覆盖，真机未切屏比对 |
+| C3 | 服务断开重绑恢复 / 异常退出安全处理 | NOT TESTED | 未强停 / 解绑无障碍服务；强停会被 ColorOS 收回授权，代码层 `onDestroy` 置空实例并回 NONE，未真机强测 |
+| C4 | 录制内容整段回放、回放中途停止 | 部分覆盖 | 回放派发复用与手动点位相同的 Runner 遍历路径（已在点击 / 长按 / 滑动场景实证 `onCompleted`）；中途停止复用同一 `ClickRunner.stop()`（已实证取消协程、无新派发）。录制点位整段连续回放未单独跑一轮 |
+| C5 | 100 步边界真机 | NOT TESTED | 由既有计数边界单测覆盖，真机未压到上限 |
+| C6 | Root 通道应用进程 su 派发 | BLOCKED / NOT TESTED | KernelSU 未给本应用授权 su，应用进程视角不可用；未伪造 Root 真机 PASS |
+| C7 | 升级后原有配置 / 数据保留 | 受限观察 | release 非 debuggable，无权读取私有目录做文件级比对 |
+| C8 | 云备份 / D2D 设备迁移真机恢复 | NOT TESTED | 同 A7，配置层已关闭并经代码核验，系统级迁移未触发 |
