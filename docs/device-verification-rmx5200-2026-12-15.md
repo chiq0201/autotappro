@@ -161,3 +161,41 @@
 | C6 | Root 通道应用进程 su 派发 | BLOCKED / NOT TESTED | KernelSU 未给本应用授权 su，应用进程视角不可用；未伪造 Root 真机 PASS |
 | C7 | 升级后原有配置 / 数据保留 | 受限观察 | release 非 debuggable，无权读取私有目录做文件级比对 |
 | C8 | 云备份 / D2D 设备迁移真机恢复 | NOT TESTED | 同 A7，配置层已关闭并经代码核验，系统级迁移未触发 |
+
+## 10. 音量下键急停真机复测（2026-12-16 二轮，RMX5200）
+
+背景：用户反馈「已给 Root 权限，但音量键急停不能使用」。本轮先定位失效根因，再用真实物理按键实证主路径。
+
+### 10.1 失效根因（证据）
+
+- 初始 `dumpsys accessibility`：`accessibility_enabled=0`、`Bound services:{}`、服务被列入 `Crashed services`。两条按键链路（无障碍 `onKeyEvent`、MediaSession 兜底）都挂在服务实例内，实例未绑定 → 监听无对象。
+- 重新授权后复测：`onServiceConnected` 回调，日志 `flags=33`（1 DEFAULT + 32 `FLAG_REQUEST_FILTER_KEY_EVENTS`）、`capabilities=41`、`canPerformGestures=true`、`canRetrieveWindowContent=true`。
+- 应用进程 Root 探测：`su -c id` → `uid=0(root) gid=0(root) groups=0(root) context=u:r:ksu:s0`，exit=0，`root=true`；KernelSU 已授权本应用。
+
+### 10.2 物理音量下键急停（PASS · debug 真机日志，两次独立回放）
+
+| 项 | 结果 | 证据 |
+|---|---|---|
+| 按键分发到 onKeyEvent | PASS | 实体音量下：`onKeyEvent action=0(DOWN) keyCode=25 runnerActive=true`；UP：`action=1 runnerActive=false`。`adb input keyevent` 注入同按键不触达，未作为依据 |
+| 命中即停止 Runner | PASS | DOWN 后 `handleStopKey` → `ClickRunner.stop()`，日志「音量下键强制停止」；UP 时 `runnerActive=false` |
+| 停止后无排队手势继续派发 | PASS | 停止前处于 `wait 670ms before dispatch#2`，stop 后 `dispatch#2` 未再出现；在途手势回调完成后无新派发 |
+| 复测后换回正式包 | PASS | 卸载 debug 重装 v1.0.4 release（versionCode 6，非 debuggable，签名 DN `CN=AutoTapPro, OU=Local, O=Local, L=ZZ, ST=HN, C=CN`，证书 SHA-256 `299bb3beedd7412ef90012ce035f18ded72e64cc10f0bbaf571c4125652b0f5d`）；启动无 `FATAL` / `AndroidRuntime` |
+
+### 10.3 观察项 / 未闭环（不计为阻断性缺陷）
+
+| 编号 | 项 | 状态 | 说明 |
+|---|---|---|---|
+| B5 | 停止日志来源文案易混淆 | 观察项 | `handleStopKey` 共用「MediaSession 兜底」文案，`onKeyEvent` 主路径命中也打该句；本次成功实际来自 onKeyEvent。属日志标注问题，不影响功能与安全 |
+| B6 | 调试接收器触发受限 | 待定位 | ColorOS 上隐式 action 广播不触达接收器，显式 component 才触达；`debug_token.bin` 未落盘（私有目录根可写，写文件异常被 `runCatching` 吞）。release 不注册接收器，不影响正式包 |
+| B7 | MediaSession 兜底对音量键未独立验证 | NOT TESTED | 本次 onKeyEvent 已先拦截；按 Android 机制媒体会话只分发媒体按钮，音量键通常不走该回调，兜底对 VOLUME_DOWN 天然不可靠 |
+| B8 | Root 通道 + 无障碍未绑定的急停缺口 | 待评估 | 若走 Root 通道且无障碍服务未绑定，音量键监听无实例；当前 AUTO 优先无障碍且已绑定，暂不触发 |
+| C6 更新 | Root 通道应用进程 su 探测 | 探测 PASS / 派发 NOT TESTED | 本轮探测 `uid=0`（ksu），Root 通道手势派发未单独跑一轮 |
+
+### 10.4 本轮未在真机复测（沿用 9.3 状态）
+
+C2 边缘 / 横竖屏换算、C3 断开重绑 / 异常退出、C4 整段回放 / 中途停止、C5 100 步边界、C7 升级数据保留文件级比对、C8 云备份 / D2D 迁移，本轮均未触及。
+
+### 10.5 换包后需用户重新授予
+
+- 卸载重装后应用 uid 变更：无障碍服务授权、KernelSU su 授权需在系统设置 / 授权弹窗重新授予。
+- 已存档的「默认配置」随卸载清除，需在 App 内重新录制并保存。
