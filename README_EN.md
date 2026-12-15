@@ -17,9 +17,9 @@
 
 | Your device | Download | Notes |
 |---|---|---|
-| 📱 Android 9+ (recommended) | [AutoTapPro-Android-v1.0.3-release.apk](https://github.com/xiaoyao12740/autotappro/releases/download/v1.0.3/AutoTapPro-Android-v1.0.3-release.apk) | Release-signed build for daily use |
+| 📱 Android 9+ (recommended) | [AutoTapPro-Android-v1.0.4-release.apk](https://github.com/xiaoyao12740/autotappro/releases/download/v1.0.4/AutoTapPro-Android-v1.0.4-release.apk) | Release-signed build for daily use |
 
-- All assets, release notes and SHA-256 checksums are in the [v1.0.3 release](https://github.com/xiaoyao12740/autotappro/releases/tag/v1.0.3).
+- All assets, release notes and SHA-256 checksums are in the [v1.0.4 release](https://github.com/xiaoyao12740/autotappro/releases/tag/v1.0.4).
 - **Debug APKs are not publicly distributed**: they are for local development/troubleshooting only and are not published as release assets.
 - Allow "install unknown apps" in system settings before installing; grant overlay, accessibility and battery whitelist on first launch.
 

@@ -19,9 +19,9 @@
 
 | 你的设备 | 推荐下载 | 说明 |
 |---|---|---|
-| 📱 Android 9+（推荐） | [AutoTapPro-Android-v1.0.3-release.apk](https://github.com/xiaoyao12740/autotappro/releases/download/v1.0.3/AutoTapPro-Android-v1.0.3-release.apk) | 正式签名包，日常使用 |
+| 📱 Android 9+（推荐） | [AutoTapPro-Android-v1.0.4-release.apk](https://github.com/xiaoyao12740/autotappro/releases/download/v1.0.4/AutoTapPro-Android-v1.0.4-release.apk) | 正式签名包，日常使用 |
 
-- 全部资产、版本说明与 SHA-256 校验值见 [v1.0.3 Release](https://github.com/xiaoyao12740/autotappro/releases/tag/v1.0.3)。
+- 全部资产、版本说明与 SHA-256 校验值见 [v1.0.4 Release](https://github.com/xiaoyao12740/autotappro/releases/tag/v1.0.4)。
 - **调试包（debug）不随 Release 公开分发**：仅用于本地开发与排障，不提供公开下载附件。
 - 安装前在系统设置允许“未知来源 / 安装未知应用”；首次使用依次授予悬浮窗、无障碍、电池优化白名单。
 
