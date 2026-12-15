@@ -23,7 +23,7 @@ import kotlinx.coroutines.flow.update
  */
 object ClickerCoordinator {
 
-    private val mainHandler = Handler(Looper.getMainLooper())
+    private val mainHandler: Handler by lazy { Handler(Looper.getMainLooper()) }
 
     private val _profile = MutableStateFlow(ClickProfile())
     /** 当前配置（点位 + 全局参数）。 */
@@ -40,11 +40,12 @@ object ClickerCoordinator {
 
     // ---- 录制状态 ----
 
-    /** 录制态：是否正在录、已录动作数、上一动作时间戳（用于计算动作间隔）。 */
+    /** 录制态：是否正在录、已录动作数、上一动作时间戳、是否因达上限自动结束。 */
     data class RecordingState(
         val isRecording: Boolean = false,
         val recordedCount: Int = 0,
-        val lastTapAtMillis: Long = 0L
+        val lastTapAtMillis: Long = 0L,
+        val reachedLimit: Boolean = false
     )
 
     private val _recording = MutableStateFlow(RecordingState())
@@ -128,11 +129,12 @@ object ClickerCoordinator {
         return true
     }
 
-    /** 停止录制，保留已录点位供复现。 */
+    /** 停止录制，保留已录点位供复现。返回实际成功记录的点位数（以点位列表为准）。 */
     fun stopRecording(): Int {
-        if (!_recording.value.isRecording) return 0
-        val count = _recording.value.recordedCount
-        _recording.value = RecordingState(isRecording = false)
+        val count = _profile.value.points.size
+        if (_recording.value.isRecording) {
+            _recording.value = _recording.value.copy(isRecording = false)
+        }
         return count
     }
 
@@ -147,17 +149,18 @@ object ClickerCoordinator {
         touchDurationMs: Long = 50L,
         startedAtMillis: Long = System.currentTimeMillis()
     ): ClickPoint? {
-        val state = _recording.value
-        if (!state.isRecording) return null
-        val delay = if (state.recordedCount == 0) 0L
-        else (startedAtMillis - state.lastTapAtMillis).coerceAtLeast(0L)
+        if (!_recording.value.isRecording) return null
 
         var created: ClickPoint? = null
+        var reachedLimit = false
         postToMainSync {
             val current = _profile.value
             // 严守 MAX_POINTS 上限：已满则不追加，避免生成非法超长配置。
-            if (current.isFull) return@postToMainSync
-            val nextId = (current.points.maxByOrNull { it.id }?.id ?: 0) + 1
+            if (current.isFull) { reachedLimit = true; return@postToMainSync }
+            val lastTapAt = _recording.value.lastTapAtMillis
+            val delay = if (current.points.isEmpty()) 0L
+            else (startedAtMillis - lastTapAt).coerceAtLeast(0L)
+            val nextId = current.nextPointId()
             val point = ClickPoint(
                 id = nextId,
                 type = type,
@@ -173,11 +176,21 @@ object ClickerCoordinator {
             created = point
             _profile.update { current.copy(points = (current.points + point).toMutableList()) }
         }
-        _recording.value = RecordingState(
-            isRecording = true,
-            recordedCount = state.recordedCount + 1,
-            lastTapAtMillis = System.currentTimeMillis()
-        )
+
+        if (created != null) {
+            // 计数以实际进入点位列表的动作数为准，杜绝计数超实际记录数。
+            _recording.value = _recording.value.copy(
+                recordedCount = _profile.value.points.size,
+                lastTapAtMillis = System.currentTimeMillis()
+            )
+        } else {
+            // 达上限：不记录新动作，自动结束录制，避免用户误认为后续动作已被保存。
+            _recording.value = RecordingState(
+                isRecording = false,
+                recordedCount = _profile.value.points.size,
+                reachedLimit = reachedLimit
+            )
+        }
         return created
     }
 
@@ -286,12 +299,15 @@ object ClickerCoordinator {
     }
 
     private fun postToMain(block: () -> Unit) {
-        if (Looper.myLooper() == Looper.getMainLooper()) block() else mainHandler.post(block)
+        val main = runCatching { Looper.getMainLooper() }.getOrNull()
+        if (main == null) { block(); return }
+        if (Looper.myLooper() == main) block() else mainHandler.post(block)
     }
 
-    /** 需要同步拿到结果时使用；调用方应已在主线程或可接受短暂同步。 */
+    /** 需要同步拿到结果时使用；调用方应已在主线程或可接受短暂同步。无主线程 Looper 环境（如单测）直接同步执行。 */
     private fun postToMainSync(block: () -> Unit) {
-        if (Looper.myLooper() == Looper.getMainLooper()) block()
-        else mainHandler.post(block)
+        val main = runCatching { Looper.getMainLooper() }.getOrNull()
+        if (main == null) { block(); return }
+        if (Looper.myLooper() == main) block() else mainHandler.post(block)
     }
 }

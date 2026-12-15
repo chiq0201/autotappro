@@ -866,7 +866,7 @@ class ClickerFloatingService : Service() {
             type = type, x1 = x1, y1 = y1, x2 = x2, y2 = y2,
             touchDurationMs = durationMs, startedAtMillis = startedAtMillis
         ) ?: run {
-            Toast.makeText(this, "已达单条序列上限 $MAX_POINTS 步，不再记录", Toast.LENGTH_LONG).show()
+            Toast.makeText(this, "已达单条序列上限 $MAX_POINTS 步，录制自动结束，不再记录", Toast.LENGTH_LONG).show()
             return
         }
         // 录制落在哪种朝向，就把该朝向与源宽高记到点位上。

@@ -53,6 +53,15 @@ object DebugToken {
     fun matches(context: Context, provided: String?): Boolean {
         if (provided.isNullOrEmpty()) return false
         val expected = runCatching { getToken(context) }.getOrNull() ?: return false
+        return constantTimeEquals(provided, expected)
+    }
+
+    /**
+     * 纯字符串常量时间比对（不依赖 Android Framework，供单元测试覆盖三态）。
+     * 任一为 null 或内容不符返回 false；不输出、不记录凭据。
+     */
+    internal fun constantTimeEquals(provided: String?, expected: String?): Boolean {
+        if (provided == null || expected == null) return false
         val a = provided.toByteArray(Charsets.UTF_8)
         val b = expected.toByteArray(Charsets.UTF_8)
         return MessageDigest.isEqual(a, b)

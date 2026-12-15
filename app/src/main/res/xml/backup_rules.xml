@@ -1,5 +1,18 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Android 11（API 30）及以下 fullBackup 规则：排除私有目录中的点击配置与索引。 -->
+<!--
+  Android 11（API 30）及以下 fullBackupContent 规则（同时被 Android 12+ 设备回退使用）。
+  采用官方 <exclude> 语法排除全部受支持域，不写任何 <include>，确保不备份任何应用数据：
+  内部存储(file/root)、数据库(database)、共享偏好(sharedpref)、外部存储(external)、设备保护存储(device_*)。
+  cache / codeCache / no-backup-files 目录由系统默认排除，无需重复声明。
+-->
 <full-backup-content>
+    <exclude domain="root" path="." />
     <exclude domain="file" path="." />
+    <exclude domain="database" path="." />
+    <exclude domain="sharedpref" path="." />
+    <exclude domain="external" path="." />
+    <exclude domain="device_root" path="." />
+    <exclude domain="device_file" path="." />
+    <exclude domain="device_database" path="." />
+    <exclude domain="device_sharedpref" path="." />
 </full-backup-content>

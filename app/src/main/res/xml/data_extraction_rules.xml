@@ -1,6 +1,33 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Android 12（API 31+）数据提取规则：明确禁止云备份与设备间数据迁移。 -->
+<!--
+  Android 12（API 31+）数据提取规则。
+  说明：Auto Backup 的 cloud-backup / device-transfer 节点没有官方支持的 disabled 属性；
+  要排除全部可备份/可迁移应用数据，采用官方 include/exclude 语法：不写任何 <include>，
+  对所有受支持域（内部存储 / 数据库 / 共享偏好 / 外部存储 / 设备保护存储）逐域 <exclude path=".">。
+  注意：若省略 <device-transfer> 段，D2D 迁移会默认全量启用（cache/no-backup 除外），
+  因此 device-transfer 必须显式排除全部域。
+-->
 <data-extraction-rules>
-    <cloud-backup disabled="true" />
-    <device-transfer disabled="true" />
+    <cloud-backup>
+        <exclude domain="root" path="." />
+        <exclude domain="file" path="." />
+        <exclude domain="database" path="." />
+        <exclude domain="sharedpref" path="." />
+        <exclude domain="external" path="." />
+        <exclude domain="device_root" path="." />
+        <exclude domain="device_file" path="." />
+        <exclude domain="device_database" path="." />
+        <exclude domain="device_sharedpref" path="." />
+    </cloud-backup>
+    <device-transfer>
+        <exclude domain="root" path="." />
+        <exclude domain="file" path="." />
+        <exclude domain="database" path="." />
+        <exclude domain="sharedpref" path="." />
+        <exclude domain="external" path="." />
+        <exclude domain="device_root" path="." />
+        <exclude domain="device_file" path="." />
+        <exclude domain="device_database" path="." />
+        <exclude domain="device_sharedpref" path="." />
+    </device-transfer>
 </data-extraction-rules>
