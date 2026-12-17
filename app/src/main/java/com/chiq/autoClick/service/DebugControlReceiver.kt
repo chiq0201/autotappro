@@ -1,0 +1,162 @@
+package com.chiq.autoClick.service
+
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import android.util.Log
+import kotlin.math.roundToInt
+import com.chiq.autoClick.BuildConfig
+import com.chiq.autoClick.core.ClickerCoordinator
+import com.chiq.autoClick.core.ClickRunner
+import com.chiq.autoClick.core.DebugToken
+import com.chiq.autoClick.model.PointActionType
+
+/**
+ * 调试用启停接收器：仅 debug 构建注册生效，便于在真机上不依赖面板按钮坐标，
+ * 通过 adb broadcast 直接启停回放以验证手势链路与间隔节奏。release 包内直接忽略。
+ */
+class DebugControlReceiver : BroadcastReceiver() {
+
+    companion object {
+        const val ACTION_START = "com.chiq.autoClick.DEBUG_START"
+        const val ACTION_STOP = "com.chiq.autoClick.DEBUG_STOP"
+        const val ACTION_PAUSE = "com.chiq.autoClick.DEBUG_PAUSE"
+        const val ACTION_RESUME = "com.chiq.autoClick.DEBUG_RESUME"
+        const val ACTION_RECORD_START = "com.chiq.autoClick.DEBUG_RECORD_START"
+        const val ACTION_RECORD_STOP = "com.chiq.autoClick.DEBUG_RECORD_STOP"
+        const val ACTION_ADD_TEST = "com.chiq.autoClick.DEBUG_ADD_TEST"
+        const val ACTION_DEL_LAST = "com.chiq.autoClick.DEBUG_DEL_LAST"
+        const val ACTION_INFO = "com.chiq.autoClick.DEBUG_INFO"
+        const val ACTION_OPEN_PANEL = "com.chiq.autoClick.DEBUG_OPEN_PANEL"
+        const val ACTION_DUMP = "com.chiq.autoClick.DEBUG_DUMP"
+        const val ACTION_DEBUG_HOLD = "com.chiq.autoClick.DEBUG_HOLD"
+        const val ACTION_DEBUG_ADD_AT = "com.chiq.autoClick.DEBUG_ADD_AT"
+        const val ACTION_DEBUG_MOVE_PANEL = "com.chiq.autoClick.DEBUG_MOVE_PANEL"
+        /** 调试口令 extra 名；取值须与私有目录随机凭据一致，第三方无法猜测。 */
+        const val EXTRA_AUTH = "com.chiq.autoClick.extra.AUTH_TOKEN"
+        private const val TAG = "TapFloat"
+    }
+
+    override fun onReceive(context: Context, intent: Intent?) {
+        // 双保险：release 构建即使误入此接收器也直接忽略。
+        if (!BuildConfig.DEBUG) {
+            Log.w(TAG, "DEBUG receiver guarded: BuildConfig.DEBUG=false")
+            return
+        }
+        // 授权校验：缺少口令、口令错误或参数异常一律拒绝，不执行任何控制动作；口令不回显。
+        val provided = intent?.getStringExtra(EXTRA_AUTH)
+        if (!DebugToken.matches(context, provided)) {
+            Log.w(TAG, "DEBUG receiver 授权校验失败，拒绝执行（凭据不回显）")
+            return
+        }
+        when (intent?.action) {
+            ACTION_START -> {
+                // 与面板启停口径一致：直接用当前内存 profile 启动，不先从磁盘刷新覆盖内存点位。
+                Log.i(TAG, "DEBUG_START profile=${ClickerCoordinator.profile.value.name} " +
+                    "points=${ClickerCoordinator.profile.value.points.size}")
+                val started = ClickRunner.start(ClickerCoordinator.profile.value)
+                Log.i(TAG, "DEBUG_START -> started=$started")
+            }
+            ACTION_STOP -> {
+                Log.i(TAG, "DEBUG_STOP")
+                ClickRunner.stop()
+            }
+            ACTION_PAUSE -> {
+                val ok = ClickRunner.pause()
+                Log.i(TAG, "DEBUG_PAUSE -> paused=$ok state=${ClickerCoordinator.runState.value}")
+            }
+            ACTION_RESUME -> {
+                val ok = ClickRunner.resume()
+                Log.i(TAG, "DEBUG_RESUME -> resumed=$ok state=${ClickerCoordinator.runState.value}")
+            }
+            ACTION_RECORD_START -> {
+                val ok = ClickerCoordinator.startRecording()
+                Log.i(TAG, "DEBUG_RECORD_START ok=$ok recording=${ClickerCoordinator.recording.value.isRecording}")
+            }
+            ACTION_RECORD_STOP -> {
+                val count = ClickerCoordinator.stopRecording()
+                Log.i(TAG, "DEBUG_RECORD_STOP recorded=$count points=${ClickerCoordinator.profile.value.points.size}")
+            }
+            ACTION_ADD_TEST -> {
+                val (w, h) = realMetrics(context)
+                // 按当前屏宽高比例取两个测试点，避免写死某机型中点坐标。
+                val x1 = w * 0.5f; val y1 = h * 0.45f
+                val x2 = w * 0.7f; val y2 = h * 0.7f
+                ClickerCoordinator.addPoint(PointActionType.CLICK, x1, y1, x1, y1)
+                ClickerCoordinator.addPoint(PointActionType.CLICK, x2, y2, x2, y2)
+                Log.i(TAG, "DEBUG_ADD_TEST screen=${w}x${h} points=${ClickerCoordinator.profile.value.points.size}")
+            }
+            ACTION_DEL_LAST -> {
+                ClickerCoordinator.removeLastPoint()
+                Log.i(TAG, "DEBUG_DEL_LAST points=${ClickerCoordinator.profile.value.points.size}")
+            }
+            ACTION_INFO -> {
+                val wm = context.getSystemService(Context.WINDOW_SERVICE) as? android.view.WindowManager
+                val dm = android.util.DisplayMetrics()
+                wm?.defaultDisplay?.getRealMetrics(dm)
+                val rot = wm?.defaultDisplay?.rotation
+                val cfg = context.resources.configuration
+                Log.i(TAG, "DEBUG_INFO rotation=$rot realMetrics=${dm.widthPixels}x${dm.heightPixels} " +
+                    "config.orientation=${cfg.orientation} sw=${cfg.screenWidthDp}dp sh=${cfg.screenHeightDp}dp")
+            }
+            ACTION_OPEN_PANEL -> {
+                com.chiq.autoClick.service.ClickerFloatingService.start(context)
+                Log.i(TAG, "DEBUG_OPEN_PANEL requested")
+            }
+            ACTION_DEBUG_HOLD -> {
+                val holdMs = intent?.getLongExtra("holdMs", 800L) ?: 800L
+                val svc = ClickerFloatingService.instance
+                if (svc == null) {
+                    Log.w(TAG, "DEBUG_HOLD service 未运行")
+                } else {
+                    svc.debugSimulateHold(holdMs)
+                    Log.i(TAG, "DEBUG_HOLD dispatched holdMs=$holdMs")
+                }
+            }
+            ACTION_DEBUG_ADD_AT -> {
+                val (w, h) = realMetrics(context)
+                val x = intent?.getFloatExtra("x", w / 2f) ?: (w / 2f)
+                val y = intent?.getFloatExtra("y", h / 2f) ?: (h / 2f)
+                val svc = ClickerFloatingService.instance
+                if (svc == null) Log.w(TAG, "DEBUG_ADD_AT service 未运行")
+                else svc.debugAddPointAt(x, y)
+            }
+            ACTION_DEBUG_MOVE_PANEL -> {
+                val x = intent?.getIntExtra("x", 0) ?: 0
+                val y = intent?.getIntExtra("y", 0) ?: 0
+                val snap = intent?.getBooleanExtra("snap", true) ?: true
+                val svc = ClickerFloatingService.instance
+                if (svc == null) Log.w(TAG, "DEBUG_MOVE_PANEL service 未运行")
+                else svc.debugMovePanelTo(x, y, snap)
+            }
+            ACTION_DUMP -> {
+                val pts = ClickerCoordinator.profile.value.points
+                val wm = context.getSystemService(Context.WINDOW_SERVICE) as? android.view.WindowManager
+                val dm = android.util.DisplayMetrics()
+                wm?.defaultDisplay?.getRealMetrics(dm)
+                val cw = dm.widthPixels.coerceAtLeast(1); val ch = dm.heightPixels.coerceAtLeast(1)
+                Log.i(TAG, "DEBUG_DUMP recording=${ClickerCoordinator.recording.value.isRecording} points=${pts.size} cur=${cw}x${ch}")
+                pts.forEach { p ->
+                    val (rx1, ry1) = com.chiq.autoClick.model.PointCoords.resolveStart(p, cw, ch)
+                    val (rx2, ry2) = com.chiq.autoClick.model.PointCoords.resolveEnd(p, cw, ch)
+                    Log.i(TAG, "  #${p.id} ${p.type.name} raw=(${p.x1.roundToInt()},${p.y1.roundToInt()})" +
+                        " -> (${p.x2.roundToInt()},${p.y2.roundToInt()})" +
+                        " resolved=(${rx1.roundToInt()},${ry1.roundToInt()}) -> (${rx2.roundToInt()},${ry2.roundToInt()})" +
+                        " delay=${p.delayMs} rand=${p.randomDelayMs} repeat=${p.repeatCount} touch=${p.touchDurationMs}" +
+                        " orient=${p.orientation.ifEmpty { "-" }} src=${p.srcW}x${p.srcH}")
+                }
+            }
+            else -> Log.w(TAG, "DEBUG receiver 未知 action=${intent?.action}")
+        }
+    }
+
+    /** 读取当前设备实时屏宽高（px），调试缺省点按比例取屏中点，不写死机型坐标。 */
+    private fun realMetrics(context: Context): Pair<Int, Int> {
+        val wm = context.getSystemService(Context.WINDOW_SERVICE) as? android.view.WindowManager
+        val dm = android.util.DisplayMetrics()
+        wm?.defaultDisplay?.getRealMetrics(dm)
+        val w = dm.widthPixels.coerceAtLeast(1)
+        val h = dm.heightPixels.coerceAtLeast(1)
+        return w to h
+    }
+}

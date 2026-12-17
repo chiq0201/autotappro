@@ -4,11 +4,11 @@ plugins {
 }
 
 android {
-    namespace 'com.aitap.autotappro'
+    namespace 'com.chiq.autoClick'
     compileSdk 34
 
     defaultConfig {
-        applicationId "com.aitap.autotappro"
+        applicationId "com.chiq.autoClick"
         minSdk 28
         targetSdk 34
         versionCode 6

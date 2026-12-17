@@ -10,7 +10,7 @@
     对应验收项记 NOT TESTED，不得标记 PASS。
 
 .PARAMETER Package
-    应用包名，默认 com.aitap.autotappro。
+    应用包名，默认 com.chiq.autoClick。
 
 .PARAMETER Serial
     可选 adb 设备序列号；多设备连接时指定。
@@ -23,14 +23,14 @@
     .\verify_debug_auth.ps1 -Serial 3B15AE0158K00000
 #>
 param(
-    [string]$Package = "com.aitap.autotappro",
+    [string]$Package = "com.chiq.autoClick",
     [string]$Serial = "",
     [string]$Adb = "adb"
 )
 
 $ErrorActionPreference = "Stop"
-$ExtraAuth = "com.aitap.autotappro.extra.AUTH_TOKEN"
-$ActionAddTest = "com.aitap.autotappro.DEBUG_ADD_TEST"
+$ExtraAuth = "com.chiq.autoClick.extra.AUTH_TOKEN"
+$ActionAddTest = "com.chiq.autoClick.DEBUG_ADD_TEST"
 $Tag = "TapFloat"
 
 function Invoke-Adb([string[]]$Arguments) {

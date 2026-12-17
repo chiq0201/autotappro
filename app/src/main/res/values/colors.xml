@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <color name="primary">#3F51B5</color>
+    <color name="ic_launcher_bg">#0F3B2B</color>
 
     <!-- 主界面（浅色卡片 + 深色文字） -->
     <color name="card_bg">#F2F4F7</color>

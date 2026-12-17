@@ -9,20 +9,20 @@
             android:enabled="true"
             android:exported="true">
             <intent-filter>
-                <action android:name="com.aitap.autotappro.DEBUG_START" />
-                <action android:name="com.aitap.autotappro.DEBUG_STOP" />
-                <action android:name="com.aitap.autotappro.DEBUG_PAUSE" />
-                <action android:name="com.aitap.autotappro.DEBUG_RESUME" />
-                <action android:name="com.aitap.autotappro.DEBUG_RECORD_START" />
-                <action android:name="com.aitap.autotappro.DEBUG_RECORD_STOP" />
-                <action android:name="com.aitap.autotappro.DEBUG_ADD_TEST" />
-                <action android:name="com.aitap.autotappro.DEBUG_DEL_LAST" />
-                <action android:name="com.aitap.autotappro.DEBUG_INFO" />
-                <action android:name="com.aitap.autotappro.DEBUG_OPEN_PANEL" />
-                <action android:name="com.aitap.autotappro.DEBUG_DUMP" />
-                <action android:name="com.aitap.autotappro.DEBUG_HOLD" />
-                <action android:name="com.aitap.autotappro.DEBUG_ADD_AT" />
-                <action android:name="com.aitap.autotappro.DEBUG_MOVE_PANEL" />
+                <action android:name="com.chiq.autoClick.DEBUG_START" />
+                <action android:name="com.chiq.autoClick.DEBUG_STOP" />
+                <action android:name="com.chiq.autoClick.DEBUG_PAUSE" />
+                <action android:name="com.chiq.autoClick.DEBUG_RESUME" />
+                <action android:name="com.chiq.autoClick.DEBUG_RECORD_START" />
+                <action android:name="com.chiq.autoClick.DEBUG_RECORD_STOP" />
+                <action android:name="com.chiq.autoClick.DEBUG_ADD_TEST" />
+                <action android:name="com.chiq.autoClick.DEBUG_DEL_LAST" />
+                <action android:name="com.chiq.autoClick.DEBUG_INFO" />
+                <action android:name="com.chiq.autoClick.DEBUG_OPEN_PANEL" />
+                <action android:name="com.chiq.autoClick.DEBUG_DUMP" />
+                <action android:name="com.chiq.autoClick.DEBUG_HOLD" />
+                <action android:name="com.chiq.autoClick.DEBUG_ADD_AT" />
+                <action android:name="com.chiq.autoClick.DEBUG_MOVE_PANEL" />
             </intent-filter>
         </receiver>
     </application>
