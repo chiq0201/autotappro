@@ -5,6 +5,8 @@ on:
     branches: [main]
   pull_request:
     branches: [main]
+  # 允许在 Actions 页面手动触发一次构建（fork 首次启用 Actions 后无需再改代码）。
+  workflow_dispatch:
 
 # 最小必要权限：只读仓库，不授予 Release / 写入权限。
 permissions:
