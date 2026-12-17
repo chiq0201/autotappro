@@ -49,3 +49,26 @@ jobs:
             exit 1
           fi
           echo "OK: Release Manifest 未声明 INTERNET 权限"
+
+      # 产物只保留 1 天，到期由 GitHub 自动删除，不占用长期存储。
+      - name: Upload APK (保留 1 天)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: AutoTapPro-debug-${{ github.run_number }}
+          path: |
+            app/build/outputs/apk/**/*.apk
+            app/build/outputs/**/*.txt
+          if-no-files-found: warn
+          retention-days: 1
+
+      - name: Upload test reports (保留 1 天)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: AutoTapPro-test-reports-${{ github.run_number }}
+          path: |
+            app/build/reports/tests/**
+            app/build/test-results/**
+          if-no-files-found: ignore
+          retention-days: 1
